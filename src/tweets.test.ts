@@ -378,3 +378,33 @@ test('scraper can get animated image as video', async () => {
     url: expectedURL,
   });
 });
+
+test('scraper marks article tweets and exposes article metadata', async () => {
+  // X Article tweet — `legacy.full_text` is just the t.co URL stub; the
+  // body lives in `article.article_results.result`. Without article
+  // parsing the lib used to return `text` as the bare URL and lose the
+  // body entirely.
+  const scraper = await getScraper();
+  const tweet = await scraper.getTweet('2053808119709659225');
+
+  expect(tweet).not.toBeNull();
+  expect(tweet?.isArticle).toBe(true);
+  expect(tweet?.article).toBeDefined();
+  expect(tweet?.article?.id).toBe('2051886859186532352');
+  expect(tweet?.article?.title).toContain('Research Layer');
+  // content_state is the source-of-truth payload we render markdown from.
+  expect(tweet?.article?.content_state?.blocks?.length ?? 0).toBeGreaterThan(
+    10,
+  );
+});
+
+test('scraper renders article body into tweet.text as markdown', async () => {
+  const scraper = await getScraper();
+  const tweet = await scraper.getTweet('2053808119709659225');
+
+  expect(tweet?.text).toBeDefined();
+  // Far longer than the bare-URL stub the lib used to return (~23 chars)
+  // and the title is rendered as an H1 at the top.
+  expect((tweet?.text ?? '').length).toBeGreaterThan(1000);
+  expect(tweet?.text).toMatch(/^# /);
+});
